@@ -6,8 +6,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { PARLIAMENT_EVENTS } from "../lib/parliament";
 
-const url  = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://krfhvhrloeytjjitwbrw.supabase.co";
-const key  = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtyZmh2aHJsb2V5dGpqaXR3YnJ3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM3MTY0MzEsImV4cCI6MjA4OTI5MjQzMX0.fTIn3mwP_x6dQzT-vA6OfB9sSgrFAg8OxzmSyR-njWk";
+const url  = process.env.SIGNAL_SUPABASE_URL ?? "https://gupbmconzmgnquzgplaa.supabase.co";
+const key  = process.env.SUPABASE_SERVICE_ROLE_KEY!; // writes need the service role
 const db   = createClient(url, key);
 
 async function seed() {

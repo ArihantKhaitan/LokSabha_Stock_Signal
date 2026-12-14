@@ -6,10 +6,39 @@ import type {
   DataFreshness,
 } from "@/types";
 
-const url  = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+/*
+ * This app has its own Supabase project (loksabha-stock-signal). It used to
+ * share Rajneeti's database; the old NEXT_PUBLIC_SUPABASE_* variables on
+ * Vercel still point there, so they are deliberately not read any more.
+ * The publishable key below is meant to be public — it only grants the
+ * read-only access that RLS allows.
+ */
+const url =
+  process.env.SIGNAL_SUPABASE_URL ?? "https://gupbmconzmgnquzgplaa.supabase.co";
+const anon =
+  process.env.SIGNAL_SUPABASE_ANON_KEY ??
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd1cGJtY29uem1nbnF1emdwbGFhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNDA4NDgsImV4cCI6MjExMjgxNjg0OH0.OxNkYNmV_jPdmREHuP93vbifZslRIpy9RQ-gAPu6B-Q";
 
 export const supabase = createClient(url, anon);
+
+/*
+ * Writes (the daily cron) need the service-role key: RLS only lets the
+ * public key read. Without it every upsert was rejected, which is why the
+ * data stopped updating in June 2026. Server-only — never NEXT_PUBLIC_.
+ */
+const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const writer = serviceKey
+  ? createClient(url, serviceKey, { auth: { persistSession: false } })
+  : null;
+
+function requireWriter() {
+  if (!writer) {
+    throw new Error(
+      "SUPABASE_SERVICE_ROLE_KEY is not set; the cron cannot write to the database."
+    );
+  }
+  return writer;
+}
 
 /* ── Parliament events ─────────────────────────────────────────────── */
 export async function getParliamentEvents(): Promise<ParliamentEvent[]> {
@@ -50,7 +79,7 @@ export async function getStockPrices(
 
 export async function upsertStockPrices(prices: StockPrice[]): Promise<void> {
   if (!prices.length) return;
-  const { error } = await supabase
+  const { error } = await requireWriter()
     .from("stock_prices")
     .upsert(prices, { onConflict: "ticker,date" });
   if (error) throw error;
@@ -71,7 +100,7 @@ export async function getSignals(): Promise<EventSignal[]> {
 export async function upsertSignal(
   sig: Omit<EventSignal, "event">
 ): Promise<void> {
-  const { error } = await supabase
+  const { error } = await requireWriter()
     .from("signals")
     .upsert(
       {
@@ -105,7 +134,7 @@ export async function setFreshness(
   key: string,
   meta?: Record<string, unknown>
 ): Promise<void> {
-  await supabase.from("data_freshness").upsert({
+  await requireWriter().from("data_freshness").upsert({
     key,
     last_updated: new Date().toISOString(),
     metadata: meta ?? {},
